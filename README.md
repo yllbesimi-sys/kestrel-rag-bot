@@ -101,22 +101,6 @@ The agent's system prompt tells it to:
 1. Open **Kestrel ingest** and click **Execute workflow**. This loads the handbook into memory.
 2. Open **Kestrel ask** and click **Open chat**, then ask a policy question, for example *"How long do customers have to return an item?"*
 
-> ⚠️ Run the ingest workflow **again after every n8n restart**. The Simple Vector Store lives in memory, so it is empty after a restart.
-
----
-
-## Known limitations and ideas for improvement
-
-- **In-memory store.** Data is lost on restart, and running ingest twice inserts every chunk twice. For production, switch to a persistent store (Supabase, Pinecone, Qdrant, Postgres/pgvector) or enable the "clear store" option before inserting.
-- **topK = 1 with 300-character chunks.** The agent sees only about 300 characters of the handbook per search, so answers that need more context may be incomplete. Try `topK` 3–5.
-- **The If conditions are rough.**
-  - Each left value starts with the literal text `refund ` before the output, which doesn't help the match. It looks like it was meant to be a separate "contains *refund*" check.
-  - `%` matches any percentage, not only refunds.
-  - Consider: output contains `refund` **AND** (contains `completely free` **OR** `refund of` **OR** `%`).
-- **The Telegram alert has no details.** Add the customer question (`{{ $('When chat message received').item.json.chatInput }}`) and the bot's answer (`{{ $('AI Agent').item.json.output }}`) so the team lead knows which case to look at.
-- **Check what the chat shows when an alert fires.** With the default chat response mode ("when last node finishes"), the chat may show the Telegram node's output instead of the agent's answer. If it does, set the Chat Trigger to respond from the agent, or add a *Respond to Chat* node.
-- **Prompt wording.** The system prompt says "the handbook passages below", but the passages come from the search tool. Saying "the passages returned by the handbook search tool" is clearer for the model.
-- **Manual ingest.** A GitHub webhook or a Schedule Trigger could re-run ingest automatically when `handbook.md` changes.
 
 ---
 
