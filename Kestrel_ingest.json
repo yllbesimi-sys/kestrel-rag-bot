@@ -31,7 +31,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        224,
+        448,
         0
       ],
       "id": "2cda6af9-d4dd-462d-9607-02c11f816425",
@@ -43,33 +43,17 @@
           "id": "yFaaxr5fhM35pFzU",
           "name": "Header Auth account"
         }
-      }
+      },
+      "executeOnce": true
     },
     {
       "parameters": {
-        "mode": "insert",
-        "memoryKey": {
-          "__rl": true,
-          "value": "kestrel",
-          "mode": "id"
-        },
-        "clearStore": true
+        "modelName": "models/gemini-embedding-001"
       },
-      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
-      "typeVersion": 1.4,
-      "position": [
-        448,
-        0
-      ],
-      "id": "d3104561-c153-4b7f-aeba-b34c8b442df6",
-      "name": "Simple Vector Store"
-    },
-    {
-      "parameters": {},
       "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
       "typeVersion": 1,
       "position": [
-        496,
+        720,
         208
       ],
       "id": "cde00b35-67b6-46ef-8ad1-3b0b5316ee8e",
@@ -89,7 +73,7 @@
       "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
       "typeVersion": 1.1,
       "position": [
-        624,
+        848,
         256
       ],
       "id": "f0806d03-becc-41ed-acff-ee94c5c27432",
@@ -104,11 +88,51 @@
       "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
       "typeVersion": 1,
       "position": [
-        736,
-        352
+        960,
+        400
       ],
       "id": "c4b5c067-fb0e-49fa-ad87-c7e72f4800de",
       "name": "Recursive Character Text Splitter"
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "tableId": "documents",
+        "filterType": "string",
+        "filterString": "id=gt.0"
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "9249c1f5-b710-4b7e-a5ef-5182394906af",
+      "name": "Delete old chunks",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "options": {
+          "queryName": "match_documents"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        672,
+        0
+      ],
+      "id": "d6c0db6d-d365-48af-a153-c6579a097138",
+      "name": "Supabase Vector Store"
     }
   ],
   "pinData": {},
@@ -117,7 +141,7 @@
       "main": [
         [
           {
-            "node": "HTTP Request",
+            "node": "Delete old chunks",
             "type": "main",
             "index": 0
           }
@@ -128,7 +152,7 @@
       "main": [
         [
           {
-            "node": "Simple Vector Store",
+            "node": "Supabase Vector Store",
             "type": "main",
             "index": 0
           }
@@ -139,7 +163,7 @@
       "ai_embedding": [
         [
           {
-            "node": "Simple Vector Store",
+            "node": "Supabase Vector Store",
             "type": "ai_embedding",
             "index": 0
           }
@@ -150,7 +174,7 @@
       "ai_document": [
         [
           {
-            "node": "Simple Vector Store",
+            "node": "Supabase Vector Store",
             "type": "ai_document",
             "index": 0
           }
@@ -163,6 +187,17 @@
           {
             "node": "Default Data Loader",
             "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete old chunks": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
             "index": 0
           }
         ]
