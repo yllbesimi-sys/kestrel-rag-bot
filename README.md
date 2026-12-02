@@ -1,4 +1,3 @@
-[READMEE.md](https://github.com/user-attachments/files/35764316/READMEE.md)
 # Kestrel Support Assistant (n8n)
 
 A small RAG (retrieval-augmented generation) chatbot built in n8n. It helps **Kestrel Outdoor support agents** answer customer questions about company policy, using only the official support handbook. If an answer mentions a refund, it sends an alert to a team lead on Telegram.
@@ -18,17 +17,19 @@ The project has two workflows:
 flowchart LR
     subgraph Ingest["Kestrel ingest (run manually)"]
         A[Manual trigger] --> B[HTTP Request<br/>GitHub: handbook.md]
-        B --> C[(Simple Vector Store<br/>key: kestrel<br/>mode: insert)]
+        B --> C[(Simple Vector Store<br/>key: kestrel<br/>mode: insert, clear first)]
         D[Recursive Character<br/>Text Splitter<br/>300 / 90] --> E[Default Data Loader] --> C
         F[Gemini Embeddings] --> C
     end
 
     subgraph Ask["Kestrel ask (chat)"]
         G[Chat message] --> H[AI Agent<br/>Claude Haiku 5.5]
-        I[(Simple Vector Store<br/>key: kestrel<br/>retrieve-as-tool, top 1)] --> H
+        I[(Simple Vector Store<br/>key: kestrel<br/>retrieve-as-tool, top 4)] --> H
         J[Gemini Embeddings] --> I
-        H --> K{If: refund<br/>mentioned?}
+        H --> K{If: refund<br/>promised?}
         K -- yes --> L[Telegram alert<br/>to team lead]
+        L --> M[Return answer<br/>to chat]
+        K -- no --> M
     end
 
     C -. same in-memory store .-> I
@@ -36,7 +37,8 @@ flowchart LR
 
 1. **Ingest** fetches `handbook.md` and loads it into an in-memory vector store under the key `kestrel`.
 2. **Ask** receives a chat message. The AI agent calls the handbook search tool, which looks in that same `kestrel` store, and writes a short answer.
-3. If the answer looks like it promises a refund, a Telegram message goes to a team lead.
+3. If the answer looks like it promises a refund, a Telegram message with the question and the answer goes to a team lead.
+4. The answer is always returned to the chat, whether or not an alert was sent.
 
 ---
 
@@ -46,7 +48,7 @@ flowchart LR
 |---|---|---|
 | When clicking 'Execute workflow' | Manual Trigger | Run it by hand whenever the handbook changes |
 | HTTP Request | HTTP Request v4.5 | `GET https://api.github.com/repos/yllbesimi-sys/kestrel-handbook/contents/handbook.md`<br/>Header `Accept: application/vnd.github.raw+json`, which returns the raw Markdown file<br/>Auth: Header Auth credential<br/>Retries on failure, 2 s between tries |
-| Simple Vector Store | In-Memory Vector Store v1.4 | Mode: **insert**, memory key: **`kestrel`** |
+| Simple Vector Store | In-Memory Vector Store v1.4 | Mode: **insert**, memory key: **`kestrel`**, **Clear Store on**: the store is emptied first, so re-running never creates duplicates |
 | Embeddings Google Gemini | Gemini Embeddings | Default embedding model |
 | Default Data Loader | Document Loader v1.1 | Text splitting: custom (uses the splitter below) |
 | Recursive Character Text Splitter | Text Splitter | Chunk size **300** characters, overlap **90** |
@@ -58,17 +60,18 @@ flowchart LR
 | When chat message received | Chat Trigger v1.5 | Default options (n8n's built-in chat) |
 | AI Agent | Agent v3.1 | System prompt: see [Assistant rules](#assistant-rules) |
 | Anthropic Chat Model | Anthropic | Model: `claude-haiku-5-5` |
-| Simple Vector Store | In-Memory Vector Store v1.4 | Mode: **retrieve-as-tool**, memory key **`kestrel`**, **topK = 1**<br/>Tool description: *"Search the Kestrel Outdoor support handbook"* |
+| Simple Vector Store | In-Memory Vector Store v1.4 | Mode: **retrieve-as-tool**, memory key **`kestrel`**, **topK = 4** (about 1,200 characters of handbook per search)<br/>Tool description: *"Search the Kestrel Outdoor support handbook"* |
 | Embeddings Google Gemini | Gemini Embeddings | Same default model as in ingest (this has to match) |
-| If | If v2.4 | Fires if **any** of these is true (case-insensitive) for the agent output: contains `completely free`, contains `%`, contains `refund of` |
-| Send a text message | Telegram | Sends *"There is a case that needs your attention."* to the configured team-lead chat |
+| If | If v2.4 | Fires if the agent output contains **any** of these (case-insensitive): `refund of`, `full refund`, `partial refund`, `% refund`, `completely free` |
+| Send a text message | Telegram | Sends *"Refund case needs your attention."* plus the customer's question and the bot's answer to the team-lead chat |
+| Return answer to chat | Edit Fields (Set) | Runs last on both branches and returns the agent's answer, so the chat always shows the reply and never the Telegram response |
 
 ### Assistant rules
 
 The agent's system prompt tells it to:
 
 - act as the support assistant for Kestrel Outdoor and politely decline anything that isn't about Kestrel policy
-- answer **only** from the handbook passages; if they don't cover the question, say so and suggest asking a team lead
+- always search the handbook first and answer **only** from the passages the search returns; if they don't cover the question, say so and suggest asking a team lead
 - end with the section it used, e.g. `(Source: Refunds)`
 - answer in **two sentences at most**, in plain language
 - **never** repeat card numbers, email addresses or phone numbers, and refer to a card by its last four digits only
@@ -94,11 +97,11 @@ The agent's system prompt tells it to:
 
 1. In n8n, go to **Workflows → Import from File** and import `Kestrel_ingest.json` and `Kestrel_ask.json`.
 2. Open each node that uses a credential and select or create your own credentials. The credential IDs in the JSON only exist on the original instance.
-3. In the Telegram node, set the **Chat ID** you want alerts sent to.
+3. In the Telegram node, replace `YOUR_TELEGRAM_CHAT_ID` with the chat you want alerts sent to.
 
 ### Run
 
-1. Open **Kestrel ingest** and click **Execute workflow**. This loads the handbook into memory.
+1. Open **Kestrel ingest** and click **Execute workflow**. This loads the handbook into memory. The store is in memory, so run it again after every n8n restart.
 2. Open **Kestrel ask** and click **Open chat**, then ask a policy question, for example *"How long do customers have to return an item?"*
 
 
