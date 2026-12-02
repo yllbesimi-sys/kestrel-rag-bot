@@ -45,3 +45,10 @@ begin
   limit match_count;
 end;
 $$;
+
+-- 5. Give n8n's key (service_role) access. Newer Supabase projects don't
+--    grant this automatically for new tables.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table public.documents to service_role;
+grant usage, select on sequence public.documents_id_seq to service_role;
+grant execute on function public.match_documents(vector, int, jsonb) to service_role;

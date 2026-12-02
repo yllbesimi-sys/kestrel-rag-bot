@@ -108,7 +108,7 @@ The agent's system prompt tells it to:
 
 ### Install
 
-1. In Supabase, open **SQL Editor**, paste `supabase/setup.sql` and click **Run**. This creates the `documents` table (with row-level security on) and the `match_documents` search function.
+1. In Supabase, open **SQL Editor**, paste `supabase/setup.sql` and click **Run**. This creates the `documents` table (with row-level security on), the `match_documents` search function, and grants the `service_role` key access to both. (Without the grants, newer Supabase projects return "permission denied for table documents".)
 2. In n8n, go to **Workflows → Import from File** and import `Kestrel_ingest.json` and `Kestrel_ask.json`.
 3. Open each node that uses a credential and select or create your own credentials. The credential IDs in the JSON only exist on the original instance.
 4. In both Telegram nodes, replace `YOUR_TELEGRAM_CHAT_ID` with the chat you want alerts sent to.
